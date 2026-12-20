@@ -23,7 +23,7 @@ router.get('/', requireAuth, async (req, res) => {
       const assignments = await getAssignmentsByDoctor(req.user.uid);
       return res.json({ assignments });
     } else {
-      const assignments = await getAssignedExercises(req.user.uid);
+      const assignments = await getAssignedExercises(req.user.uid, req.user.email);
       return res.json({ assignments });
     }
   } catch (err) {
@@ -55,7 +55,7 @@ router.post('/', requireAuth, requireRole('doctor'), writeLimiter, validate(assi
 
     const assigned = await assignExercise({
       patientId,
-      patientEmail: patientEmail || '',
+      patientEmail: (patientEmail || patient.email || '').trim().toLowerCase(),
       exerciseId,
       exerciseName: exerciseName || exerciseId,
       doctorId: req.user.uid,

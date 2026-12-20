@@ -774,27 +774,33 @@ async function createExercise(exerciseData) {
 // Assignment CRUD
 // -------------------------------------------------------------
 
-async function getAssignedExercises(patientId) {
+async function getAssignedExercises(patientId, email) {
+  const patientProfile = localStore.users[patientId];
+  const patientEmail = (email || patientProfile?.email || '').trim().toLowerCase();
+
   let cloudAssignments = [];
   if (db) {
     try {
       if (isClientSdk) {
         const ref = collection(db, 'assignedExercises');
-        const q = query(ref, where('patientId', '==', patientId));
-        const snap = await getDocs(q);
+        const snap = await getDocs(query(ref, where('patientId', '==', patientId)));
         cloudAssignments = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        if (patientEmail) {
+          const emailSnap = await getDocs(query(ref, where('patientEmail', '==', patientEmail)));
+          cloudAssignments.push(...emailSnap.docs.map(d => ({ id: d.id, ...d.data() })));
+        }
       } else {
         const snap = await db.collection('assignedExercises').where('patientId', '==', patientId).get();
         cloudAssignments = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        if (patientEmail) {
+          const emailSnap = await db.collection('assignedExercises').where('patientEmail', '==', patientEmail).get();
+          cloudAssignments.push(...emailSnap.docs.map(d => ({ id: d.id, ...d.data() })));
+        }
       }
     } catch (err) {
       handleFirestoreError('getAssignedExercises', err);
     }
   }
-
-  // Also match local assignments by patientId or patient email
-  const patientProfile = localStore.users[patientId];
-  const patientEmail = patientProfile?.email?.toLowerCase();
 
   const localList = Object.values(localStore.assignedExercises).filter(a => {
     if (a.patientId === patientId) return true;
